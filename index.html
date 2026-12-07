@@ -2406,20 +2406,20 @@
             const addr = getFormattedAddressLines();
             const maxCardWidth = isPortrait
                 ? w - (margin * 2)
-                : Math.min(w - (margin * 2), Math.max(w * 0.68, 460));
+                : Math.min(w - (margin * 2), Math.max(w * 0.72, 480));
 
             const minimapSize = appState.stamp.showMinimap ? Math.round(baseFontSize * (isPortrait ? 4.4 : 5.2)) : 0;
-            const gapAfterMap = appState.stamp.showMinimap ? Math.round(baseFontSize * 0.75) : 0;
+            const gapAfterMap = appState.stamp.showMinimap ? Math.round(baseFontSize * 0.8) : 0;
             const qrSize = appState.stamp.showQrCode ? Math.round(baseFontSize * (isPortrait ? 4.4 : 5.2)) : 0;
-            const gapBeforeQr = appState.stamp.showQrCode ? Math.round(baseFontSize * 0.75) : 0;
+            const gapBeforeQr = appState.stamp.showQrCode ? Math.round(baseFontSize * 0.8) : 0;
 
-            // Cek apakah di foto portrait ruang horizontal terlalu sempit untuk teks + peta + QR sekaligus
+            // Cek apakah ruang horizontal tidak cukup untuk Teks + Peta + QR dalam 1 baris
             const remainingForText = maxCardWidth - (padding * 2) - minimapSize - gapAfterMap - qrSize - gapBeforeQr;
-            const stackMediaBelowOnPortrait = isPortrait && (appState.stamp.showMinimap || appState.stamp.showQrCode) && remainingForText < baseFontSize * 13;
+            const stackMediaBelow = (appState.stamp.showMinimap || appState.stamp.showQrCode) && remainingForText < baseFontSize * 15;
 
-            const availableTextWidth = stackMediaBelowOnPortrait
+            const availableTextWidth = stackMediaBelow
                 ? maxCardWidth - (padding * 2)
-                : Math.max(baseFontSize * 10, remainingForText);
+                : Math.max(baseFontSize * 12, remainingForText);
 
             // Judul Proyek & Catatan
             if (appState.stamp.showProject) {
@@ -2488,28 +2488,28 @@
 
             if (textLines.length === 0 && !appState.stamp.showMinimap && !appState.stamp.showQrCode) return;
 
-            // Hitung lebar & tinggi aktual kotak kartu
+            // Hitung lebar & tinggi aktual kotak kartu (jamin teks tidak melebihi batas area yang dialokasikan)
             let maxMeasuredTextW = 0;
             let totalTextH = 0;
             textLines.forEach(item => {
                 ctx.font = item.font;
-                const mw = ctx.measureText(item.text).width;
+                const mw = Math.min(availableTextWidth, ctx.measureText(item.text).width);
                 if (mw > maxMeasuredTextW) maxMeasuredTextW = mw;
                 totalTextH += item.lineHeight;
             });
 
             const mediaMaxH = Math.max(minimapSize, qrSize);
-            const mediaRowGap = stackMediaBelowOnPortrait && textLines.length > 0 ? Math.round(baseFontSize * 0.7) : 0;
+            const mediaRowGap = stackMediaBelow && textLines.length > 0 ? Math.round(baseFontSize * 0.75) : 0;
 
-            const contentHeight = stackMediaBelowOnPortrait
+            const contentHeight = stackMediaBelow
                 ? totalTextH + mediaRowGap + mediaMaxH
                 : Math.max(totalTextH, mediaMaxH);
 
-            const contentWidth = stackMediaBelowOnPortrait
+            const contentWidth = stackMediaBelow
                 ? Math.max(maxMeasuredTextW, minimapSize + (appState.stamp.showMinimap && appState.stamp.showQrCode ? gapAfterMap : 0) + qrSize)
                 : minimapSize + gapAfterMap + maxMeasuredTextW + gapBeforeQr + qrSize;
 
-            const cardWidth = Math.min(maxCardWidth, padding * 2 + contentWidth + 8);
+            const cardWidth = Math.min(maxCardWidth, padding * 2 + contentWidth);
             const cardHeight = contentHeight + (padding * 2);
 
             // Tentukan koordinat X dan Y kartu berdasarkan pilihan posisi
@@ -2543,10 +2543,16 @@
                 }
             }
 
-            if (stackMediaBelowOnPortrait) {
-                // Mode Portrait Sempit: Teks di bagian atas kartu, Mini Peta & QR Code berjajar rapi di bawah
+            if (stackMediaBelow) {
+                // Mode Bertumpuk Vertikal Rapi: Teks di atas, Mini Peta & QR Barcode berjajar di bawah tanpa tumpang tindih
                 const textStartX = cardX + padding;
+                const textClipW = cardWidth - (padding * 2);
                 let currentY = cardY + padding;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(textStartX, cardY + padding, textClipW, totalTextH + 4);
+                ctx.clip();
 
                 textLines.forEach(item => {
                     ctx.font = item.font;
@@ -2555,8 +2561,9 @@
                     ctx.fillText(item.text, textStartX, currentY);
                     currentY += item.lineHeight;
                 });
+                ctx.restore();
 
-                const mediaY = currentY + mediaRowGap;
+                const mediaY = cardY + padding + totalTextH + mediaRowGap;
                 let mediaX = cardX + padding;
 
                 if (appState.stamp.showMinimap) {
@@ -2572,15 +2579,15 @@
                     ctx.restore();
                 }
             } else {
-                // Mode Standar / Landscape: Mini Peta di kiri, Teks di tengah, QR Code di kanan
+                // Mode 3 Kolom: Mini Peta di kiri, Teks di tengah (dengan clipping tegas agar tak pernah menabrak QR), QR Code di kanan
                 if (appState.stamp.showMinimap) {
                     const mapX = cardX + padding;
                     const mapY = cardY + padding + Math.max(0, (contentHeight - minimapSize) / 2);
                     drawVectorMinimap(ctx, mapX, mapY, minimapSize, theme);
                 }
 
+                const qrX = cardX + cardWidth - padding - qrSize;
                 if (appState.stamp.showQrCode) {
-                    const qrX = cardX + cardWidth - padding - qrSize;
                     const qrY = cardY + padding + Math.max(0, (contentHeight - qrSize) / 2);
                     const qrRadius = Math.round(qrSize * 0.1);
                     ctx.save();
@@ -2591,7 +2598,14 @@
                 }
 
                 const textStartX = cardX + padding + minimapSize + gapAfterMap;
+                const textEndX = appState.stamp.showQrCode ? (qrX - gapBeforeQr) : (cardX + cardWidth - padding);
+                const textClipW = Math.max(10, textEndX - textStartX);
                 let currentY = cardY + padding + Math.max(0, (contentHeight - totalTextH) / 2);
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(textStartX, cardY + padding, textClipW, contentHeight);
+                ctx.clip();
 
                 textLines.forEach(item => {
                     ctx.font = item.font;
@@ -2600,9 +2614,141 @@
                     ctx.fillText(item.text, textStartX, currentY);
                     currentY += item.lineHeight;
                 });
+                ctx.restore();
             }
 
             ctx.restore();
+        }
+
+        function drawRoundedRect(context, x, y, width, height, radius) {
+            const r = Math.min(radius, width / 2, height / 2);
+            context.beginPath();
+            context.moveTo(x + r, y);
+            context.arcTo(x + width, y, x + width, y + height, r);
+            context.arcTo(x + width, y + height, x, y + height, r);
+            context.arcTo(x, y + height, x, y, r);
+            context.arcTo(x, y, x + width, y, r);
+            context.closePath();
+        }
+
+        function drawVectorMinimap(context, x, y, size) {
+            const r = Math.round(size * 0.12);
+            context.save();
+            drawRoundedRect(context, x, y, size, size, r);
+            context.clip();
+
+            // Latar jalanan Google Maps
+            context.fillStyle = '#e8eaed';
+            context.fillRect(x, y, size, size);
+
+            // Area hijau taman
+            context.fillStyle = '#ceead6';
+            context.beginPath();
+            context.moveTo(x, y);
+            context.lineTo(x + size * 0.48, y);
+            context.lineTo(x + size * 0.25, y + size * 0.45);
+            context.lineTo(x, y + size * 0.35);
+            context.closePath();
+            context.fill();
+
+            // Area perairan biru
+            context.fillStyle = '#aadaff';
+            context.beginPath();
+            context.moveTo(x, y + size * 0.78);
+            context.lineTo(x + size, y + size * 0.58);
+            context.lineTo(x + size, y + size);
+            context.lineTo(x, y + size);
+            context.closePath();
+            context.fill();
+
+            // Jalan utama kuning khas Google Maps
+            context.strokeStyle = '#fbbc04';
+            context.lineWidth = Math.max(2, size * 0.08);
+            context.beginPath();
+            context.moveTo(x - 4, y + size * 0.55);
+            context.lineTo(x + size + 4, y + size * 0.35);
+            context.stroke();
+
+            // Jalan sekunder putih
+            context.strokeStyle = '#ffffff';
+            context.lineWidth = Math.max(1.5, size * 0.05);
+            context.beginPath();
+            context.moveTo(x + size * 0.42, y - 4);
+            context.lineTo(x + size * 0.62, y + size + 4);
+            context.stroke();
+
+            // Pin Merah Google Maps di tengah
+            const cx = x + size * 0.5;
+            const cy = y + size * 0.48;
+            const pinR = size * 0.15;
+
+            context.fillStyle = 'rgba(0,0,0,0.25)';
+            context.beginPath();
+            context.ellipse(cx, cy + pinR * 1.2, pinR * 0.6, pinR * 0.25, 0, 0, Math.PI * 2);
+            context.fill();
+
+            context.fillStyle = '#ea4335';
+            context.beginPath();
+            context.arc(cx, cy - pinR * 0.35, pinR, Math.PI * 0.82, Math.PI * 0.18, false);
+            context.lineTo(cx, cy + pinR * 1.15);
+            context.closePath();
+            context.fill();
+
+            context.fillStyle = '#811411';
+            context.beginPath();
+            context.arc(cx, cy - pinR * 0.35, pinR * 0.38, 0, Math.PI * 2);
+            context.fill();
+
+            // Bingkai tepi mini-peta
+            drawRoundedRect(context, x, y, size, size, r);
+            context.strokeStyle = 'rgba(255,255,255,0.75)';
+            context.lineWidth = Math.max(1, size * 0.03);
+            context.stroke();
+            context.restore();
+        }
+
+        function downloadPhoto() {
+            if (!appState.hasCapturedImage || !resultCanvas.width) {
+                showToast('Belum ada foto yang siap diunduh.', 'error');
+                return;
+            }
+            const format = document.getElementById('download-format').value || 'image/jpeg';
+            const ext = format === 'image/png' ? 'png' : 'jpg';
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            const dataUrl = resultCanvas.toDataURL(format, 0.95);
+
+            const link = document.createElement('a');
+            link.download = `GeoTag_${timestamp}.${ext}`;
+            link.href = dataUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast(`Foto berhasil diunduh (${ext.toUpperCase()})!`, 'success');
+        }
+
+        function saveToSessionGallery() {
+            if (!resultCanvas.width) return;
+            try {
+                const fullUrl = resultCanvas.toDataURL('image/jpeg', 0.9);
+                const thumbCanvas = document.createElement('canvas');
+                const scale = Math.min(1, 420 / resultCanvas.width);
+                thumbCanvas.width = Math.round(resultCanvas.width * scale);
+                thumbCanvas.height = Math.round(resultCanvas.height * scale);
+                thumbCanvas.getContext('2d').drawImage(resultCanvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+
+                const addr = getFormattedAddressLines();
+                appState.sessionPhotos.unshift({
+                    id: Date.now(),
+                    thumbUrl: thumbCanvas.toDataURL('image/jpeg', 0.75),
+                    fullUrl: fullUrl,
+                    city: addr.line2 || addr.line1 || 'Lokasi Terdeteksi',
+                    coords: `${appState.gps.lat.toFixed(5)}, ${appState.gps.lng.toFixed(5)}`,
+                    time: getFormattedDateTime()
+                });
+                updateGalleryBadge();
+            } catch (e) {
+                console.warn('Gagal menyimpan pratinjau galeri:', e);
+            }
         }
 
         function applyStampTextStyle(context, theme, opacity, itemType, baseFontSize) {
