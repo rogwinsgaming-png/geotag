@@ -2239,29 +2239,20 @@
             appState.stamp.showQrCode = document.getElementById('chk-show-qrcode').checked;
             appState.stamp.showGmapsUrl = document.getElementById('chk-show-gmaps-url').checked;
             appState.stamp.showProject = document.getElementById('chk-show-project').checked;
-            appState.stamp.showCoords = document.getElementById('chk-show-coords').checked;
-            appState.stamp.showAddress = document.getElementById('chk-show-address').checked;
-            appState.stamp.showDatetime = document.getElementById('chk-show-datetime').checked;
-
-            updateLiveOverlay();
-            if (appState.hasCapturedImage && appState.sourceImage) {
-                renderWatermarkedCanvas();
-            }
-        }
-
-        // Update HTML Overlay di atas Video Kamera Live
+        // Update HTML Overlay di atas Video Kamera Live (Responsif Anti-Tumpuk di HP)
         function updateLiveOverlay() {
             const overlay = document.getElementById('live-stamp-overlay');
             const pos = appState.stamp.position;
             const theme = appState.stamp.theme;
             const opacity = appState.stamp.bgOpacity / 100;
+            const isMobile = window.innerWidth < 640;
 
-            // Posisi CSS overlay
-            overlay.className = 'pointer-events-none absolute p-2.5 sm:p-3 rounded-xl transition-all duration-200 max-w-[92%] sm:max-w-md z-10 ';
-            if (pos.includes('bottom')) overlay.classList.add('bottom-3');
-            if (pos.includes('top')) overlay.classList.add('top-3');
-            if (pos.includes('left')) overlay.classList.add('left-3');
-            if (pos.includes('right')) overlay.classList.add('right-3');
+            // Posisi CSS overlay dengan lebar terkontrol agar tidak menumpuk di layar HP
+            overlay.className = 'pointer-events-none absolute p-2 sm:p-3 rounded-xl transition-all duration-200 max-w-[94%] sm:max-w-md z-10 overflow-hidden ';
+            if (pos.includes('bottom')) overlay.classList.add('bottom-2.5', 'sm:bottom-3');
+            if (pos.includes('top')) overlay.classList.add('top-2.5', 'sm:top-3');
+            if (pos.includes('left')) overlay.classList.add('left-2.5', 'sm:left-3');
+            if (pos.includes('right')) overlay.classList.add('right-2.5', 'sm:right-3');
 
             // Gaya Warna Tema
             if (theme === 'dark-glass') {
@@ -2290,61 +2281,71 @@
             const dmsStr = `${toDMS(appState.gps.lat, true)}, ${toDMS(appState.gps.lng, false)}`;
             const gmapsShortUrl = `maps.google.com/?q=${latStr},${lngStr}`;
 
-            let html = `<div class="flex items-start gap-2.5 text-[11px] leading-snug">`;
-            
-            // Mini Peta Gaya Google Maps SVG
-            if (appState.stamp.showMinimap) {
-                html += `
-                <div class="w-12 h-12 rounded-lg shrink-0 bg-[#e5e3df] border border-white/40 flex flex-col items-center justify-center relative overflow-hidden shadow">
-                    <div class="absolute inset-0 bg-[#aad3df] opacity-40" style="clip-path: polygon(0 75%, 100% 55%, 100% 100%, 0% 100%);"></div>
-                    <div class="absolute inset-0 bg-[#c8e6c9]" style="clip-path: polygon(0 0, 45% 0, 25% 45%, 0 35%);"></div>
-                    <div class="absolute w-full h-1.5 bg-[#fbbc04] border-y border-[#f29900] rotate-12"></div>
-                    <svg class="w-5 h-5 text-[#ea4335] drop-shadow z-10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
-                    <span class="text-[7px] font-bold tracking-tighter text-slate-800 bg-white/85 px-1 rounded z-10 mt-0.5">Google</span>
-                </div>`;
+            // Susun elemen visual (Mini Peta + QR Barcode)
+            let mediaHtml = '';
+            if (appState.stamp.showMinimap || appState.stamp.showQrCode) {
+                mediaHtml += `<div class="flex ${isMobile ? 'flex-row' : 'flex-row'} items-center gap-1.5 shrink-0">`;
+
+                if (appState.stamp.showMinimap) {
+                    mediaHtml += `
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg shrink-0 bg-[#e5e3df] border border-white/40 flex flex-col items-center justify-center relative overflow-hidden shadow">
+                        <div class="absolute inset-0 bg-[#aad3df] opacity-40" style="clip-path: polygon(0 75%, 100% 55%, 100% 100%, 0% 100%);"></div>
+                        <div class="absolute inset-0 bg-[#c8e6c9]" style="clip-path: polygon(0 0, 45% 0, 25% 45%, 0 35%);"></div>
+                        <div class="absolute w-full h-1 bg-[#fbbc04] border-y border-[#f29900] rotate-12"></div>
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 text-[#ea4335] drop-shadow z-10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                        <span class="text-[6px] sm:text-[7px] font-bold tracking-tighter text-slate-800 bg-white/85 px-1 rounded z-10 mt-0.5">Google</span>
+                    </div>`;
+                }
+
+                if (appState.stamp.showQrCode) {
+                    const qrDataUrl = SimpleQR.toDataURL(`https://maps.google.com/?q=${latStr},${lngStr}`, 72);
+                    mediaHtml += `
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg shrink-0 bg-white p-0.5 shadow border border-slate-300 flex items-center justify-center">
+                        <img src="${qrDataUrl}" alt="QR Google Maps" class="w-full h-full object-contain">
+                    </div>`;
+                }
+
+                mediaHtml += `</div>`;
             }
 
-            html += `<div class="flex flex-col gap-0.5 min-w-0 flex-1">`;
+            // Susun bagian teks keterangan dengan min-w-0 & break-words agar tidak terpotong/menumpuk
+            let textHtml = `<div class="flex flex-col gap-0.5 min-w-0 flex-1 leading-tight sm:leading-snug">`;
 
             if (appState.stamp.showProject && (appState.projectTitle || appState.notes)) {
                 if (appState.projectTitle) {
-                    html += `<div class="font-bold text-xs truncate text-brand-400 ${theme === 'light-card' ? '!text-brand-700' : ''}">${escapeHtml(appState.projectTitle)}</div>`;
+                    textHtml += `<div class="font-bold text-[11px] sm:text-xs truncate text-brand-400 ${theme === 'light-card' ? '!text-brand-700' : ''}">${escapeHtml(appState.projectTitle)}</div>`;
                 }
                 if (appState.notes) {
-                    html += `<div class="italic opacity-90 line-clamp-1">${escapeHtml(appState.notes)}</div>`;
+                    textHtml += `<div class="italic text-[10px] sm:text-[11px] opacity-90 line-clamp-1">${escapeHtml(appState.notes)}</div>`;
                 }
             }
 
             if (appState.stamp.showAddress) {
                 const fullAddr = [addr.line1, addr.line2, addr.line3].filter(Boolean).join(', ');
-                html += `<div class="font-medium line-clamp-2">${escapeHtml(fullAddr)}</div>`;
+                textHtml += `<div class="font-medium text-[10px] sm:text-[11px] line-clamp-2 break-words">${escapeHtml(fullAddr)}</div>`;
             }
 
             if (appState.stamp.showCoords) {
-                html += `<div class="font-mono text-[10px] opacity-90">Lat ${latStr} • Lng ${lngStr}</div>`;
-                html += `<div class="font-mono text-[9px] opacity-75">${dmsStr}</div>`;
+                textHtml += `<div class="font-mono text-[9px] sm:text-[10px] opacity-95 break-all">Lat ${latStr} • Lng ${lngStr}</div>`;
+                textHtml += `<div class="font-mono text-[8px] sm:text-[9px] opacity-75 truncate">${dmsStr}</div>`;
             }
 
             if (appState.stamp.showGmapsUrl) {
-                html += `<div class="font-mono text-[9px] text-emerald-400 ${theme === 'light-card' ? '!text-emerald-700' : ''} truncate">${gmapsShortUrl}</div>`;
+                textHtml += `<div class="font-mono text-[8px] sm:text-[9px] text-emerald-400 ${theme === 'light-card' ? '!text-emerald-700' : ''} truncate">${gmapsShortUrl}</div>`;
             }
 
             if (appState.stamp.showDatetime) {
-                html += `<div class="text-[10px] font-medium opacity-90 mt-0.5">${getFormattedDateTime()}</div>`;
+                textHtml += `<div class="text-[9px] sm:text-[10px] font-medium opacity-90 mt-0.5 truncate">${getFormattedDateTime()}</div>`;
             }
 
-            html += `</div>`;
+            textHtml += `</div>`;
 
-            // QR Code Google Maps di sisi kanan overlay
-            if (appState.stamp.showQrCode) {
-                const qrDataUrl = SimpleQR.toDataURL(`https://maps.google.com/?q=${latStr},${lngStr}`, 72);
-                html += `
-                <div class="w-12 h-12 rounded-lg shrink-0 bg-white p-0.5 shadow border border-slate-300 flex items-center justify-center">
-                    <img src="${qrDataUrl}" alt="QR Google Maps" class="w-full h-full object-contain">
-                </div>`;
-            }
+            // Pada layar HP sempit jika peta + QR keduanya aktif, susun vertikal (teks di atas, peta & QR berjajar rapi di bawah) agar bebas tumpuk
+            const stackOnNarrowMobile = isMobile && appState.stamp.showMinimap && appState.stamp.showQrCode;
+            const html = stackOnNarrowMobile
+                ? `<div class="flex flex-col gap-1.5">${textHtml}${mediaHtml}</div>`
+                : `<div class="flex items-center gap-2 sm:gap-2.5">${mediaHtml}${textHtml}</div>`;
 
-            html += `</div>`;
             overlay.innerHTML = html;
         }
 
@@ -2392,22 +2393,33 @@
             ctx.clearRect(0, 0, w, h);
             ctx.drawImage(img, 0, 0, w, h);
 
-            // 2. Hitung skala proporsional berdasarkan sisi terpendek gambar
+            // 2. Hitung skala proporsional (termasuk mode portrait di HP agar teks & barcode tidak saling menumpuk)
             const minSide = Math.min(w, h);
+            const isPortrait = h > w;
             const userScale = appState.stamp.fontScale / 100;
-            const baseFontSize = Math.max(14, Math.round(minSide * 0.023 * userScale));
-            const padding = Math.round(baseFontSize * 0.95);
-            const margin = Math.round(minSide * 0.03);
+            const baseFontSize = Math.max(13, Math.round(minSide * (isPortrait ? 0.021 : 0.023) * userScale));
+            const padding = Math.round(baseFontSize * 0.9);
+            const margin = Math.round(minSide * 0.028);
 
             // Siapkan baris teks yang akan dirender
             const textLines = [];
             const addr = getFormattedAddressLines();
-            const maxCardWidth = Math.min(w - (margin * 2), Math.max(w * 0.68, 460));
-            const minimapSize = appState.stamp.showMinimap ? Math.round(baseFontSize * 5.2) : 0;
-            const gapAfterMap = appState.stamp.showMinimap ? Math.round(baseFontSize * 0.85) : 0;
-            const qrSize = appState.stamp.showQrCode ? Math.round(baseFontSize * 5.2) : 0;
-            const gapBeforeQr = appState.stamp.showQrCode ? Math.round(baseFontSize * 0.85) : 0;
-            const availableTextWidth = maxCardWidth - (padding * 2) - minimapSize - gapAfterMap - qrSize - gapBeforeQr;
+            const maxCardWidth = isPortrait
+                ? w - (margin * 2)
+                : Math.min(w - (margin * 2), Math.max(w * 0.68, 460));
+
+            const minimapSize = appState.stamp.showMinimap ? Math.round(baseFontSize * (isPortrait ? 4.4 : 5.2)) : 0;
+            const gapAfterMap = appState.stamp.showMinimap ? Math.round(baseFontSize * 0.75) : 0;
+            const qrSize = appState.stamp.showQrCode ? Math.round(baseFontSize * (isPortrait ? 4.4 : 5.2)) : 0;
+            const gapBeforeQr = appState.stamp.showQrCode ? Math.round(baseFontSize * 0.75) : 0;
+
+            // Cek apakah di foto portrait ruang horizontal terlalu sempit untuk teks + peta + QR sekaligus
+            const remainingForText = maxCardWidth - (padding * 2) - minimapSize - gapAfterMap - qrSize - gapBeforeQr;
+            const stackMediaBelowOnPortrait = isPortrait && (appState.stamp.showMinimap || appState.stamp.showQrCode) && remainingForText < baseFontSize * 13;
+
+            const availableTextWidth = stackMediaBelowOnPortrait
+                ? maxCardWidth - (padding * 2)
+                : Math.max(baseFontSize * 10, remainingForText);
 
             // Judul Proyek & Catatan
             if (appState.stamp.showProject) {
@@ -2444,26 +2456,34 @@
 
             // Koordinat GPS & Elevasi
             if (appState.stamp.showCoords) {
-                ctx.font = `500 ${Math.round(baseFontSize * 0.88)}px "JetBrains Mono", monospace`;
+                ctx.font = `500 ${Math.round(baseFontSize * 0.86)}px "JetBrains Mono", monospace`;
                 const coordDec = `Lat ${appState.gps.lat.toFixed(6)}  Lng ${appState.gps.lng.toFixed(6)}`;
-                textLines.push({ text: coordDec, font: ctx.font, type: 'mono', lineHeight: Math.round(baseFontSize * 1.28) });
+                wrapCanvasText(ctx, coordDec, availableTextWidth).forEach(l => {
+                    textLines.push({ text: l, font: ctx.font, type: 'mono', lineHeight: Math.round(baseFontSize * 1.28) });
+                });
 
                 const dmsText = `${toDMS(appState.gps.lat, true)}, ${toDMS(appState.gps.lng, false)}`;
                 const altText = appState.gps.altitude !== null ? ` • Elev ${Math.round(appState.gps.altitude)}m` : '';
-                textLines.push({ text: dmsText + altText, font: ctx.font, type: 'mono-sub', lineHeight: Math.round(baseFontSize * 1.25) });
+                wrapCanvasText(ctx, dmsText + altText, availableTextWidth).forEach(l => {
+                    textLines.push({ text: l, font: ctx.font, type: 'mono-sub', lineHeight: Math.round(baseFontSize * 1.25) });
+                });
             }
 
             // Tautan Singkat Google Maps
             if (appState.stamp.showGmapsUrl) {
-                ctx.font = `500 ${Math.round(baseFontSize * 0.82)}px "JetBrains Mono", monospace`;
+                ctx.font = `500 ${Math.round(baseFontSize * 0.8)}px "JetBrains Mono", monospace`;
                 const gmapsUrlText = `maps.google.com/?q=${appState.gps.lat.toFixed(6)},${appState.gps.lng.toFixed(6)}`;
-                textLines.push({ text: gmapsUrlText, font: ctx.font, type: 'gmaps-link', lineHeight: Math.round(baseFontSize * 1.25) });
+                wrapCanvasText(ctx, gmapsUrlText, availableTextWidth).forEach(l => {
+                    textLines.push({ text: l, font: ctx.font, type: 'gmaps-link', lineHeight: Math.round(baseFontSize * 1.25) });
+                });
             }
 
             // Tanggal & Jam
             if (appState.stamp.showDatetime) {
-                ctx.font = `600 ${Math.round(baseFontSize * 0.9)}px Inter, sans-serif`;
-                textLines.push({ text: getFormattedDateTime(), font: ctx.font, type: 'time', lineHeight: Math.round(baseFontSize * 1.35) });
+                ctx.font = `600 ${Math.round(baseFontSize * 0.88)}px Inter, sans-serif`;
+                wrapCanvasText(ctx, getFormattedDateTime(), availableTextWidth).forEach(l => {
+                    textLines.push({ text: l, font: ctx.font, type: 'time', lineHeight: Math.round(baseFontSize * 1.35) });
+                });
             }
 
             if (textLines.length === 0 && !appState.stamp.showMinimap && !appState.stamp.showQrCode) return;
@@ -2478,8 +2498,18 @@
                 totalTextH += item.lineHeight;
             });
 
-            const contentHeight = Math.max(totalTextH, minimapSize, qrSize);
-            const cardWidth = Math.min(maxCardWidth, padding * 2 + minimapSize + gapAfterMap + maxMeasuredTextW + gapBeforeQr + qrSize + 8);
+            const mediaMaxH = Math.max(minimapSize, qrSize);
+            const mediaRowGap = stackMediaBelowOnPortrait && textLines.length > 0 ? Math.round(baseFontSize * 0.7) : 0;
+
+            const contentHeight = stackMediaBelowOnPortrait
+                ? totalTextH + mediaRowGap + mediaMaxH
+                : Math.max(totalTextH, mediaMaxH);
+
+            const contentWidth = stackMediaBelowOnPortrait
+                ? Math.max(maxMeasuredTextW, minimapSize + (appState.stamp.showMinimap && appState.stamp.showQrCode ? gapAfterMap : 0) + qrSize)
+                : minimapSize + gapAfterMap + maxMeasuredTextW + gapBeforeQr + qrSize;
+
+            const cardWidth = Math.min(maxCardWidth, padding * 2 + contentWidth + 8);
             const cardHeight = contentHeight + (padding * 2);
 
             // Tentukan koordinat X dan Y kartu berdasarkan pilihan posisi
@@ -2513,235 +2543,85 @@
                 }
             }
 
-            // Gambar Mini-Peta Statis Vektor / Kompas
-            if (appState.stamp.showMinimap) {
-                const mapX = cardX + padding;
-                const mapY = cardY + padding + Math.max(0, (contentHeight - minimapSize) / 2);
-                drawVectorMinimap(ctx, mapX, mapY, minimapSize, theme);
-            }
+            if (stackMediaBelowOnPortrait) {
+                // Mode Portrait Sempit: Teks di bagian atas kartu, Mini Peta & QR Code berjajar rapi di bawah
+                const textStartX = cardX + padding;
+                let currentY = cardY + padding;
 
-            // Gambar QR Code Google Maps di sisi kanan kartu
-            if (appState.stamp.showQrCode) {
-                const qrX = cardX + cardWidth - padding - qrSize;
-                const qrY = cardY + padding + Math.max(0, (contentHeight - qrSize) / 2);
-                const qrRadius = Math.round(qrSize * 0.1);
-                ctx.save();
-                drawRoundedRect(ctx, qrX, qrY, qrSize, qrSize, qrRadius);
-                ctx.clip();
-                SimpleQR.drawToCanvas(ctx, getGoogleMapsUrl(), qrX, qrY, qrSize);
-                ctx.restore();
-            }
+                textLines.forEach(item => {
+                    ctx.font = item.font;
+                    ctx.textBaseline = 'top';
+                    applyStampTextStyle(ctx, theme, opacity, item.type, baseFontSize);
+                    ctx.fillText(item.text, textStartX, currentY);
+                    currentY += item.lineHeight;
+                });
 
-            // Gambar Teks Baris demi Baris
-            const textStartX = cardX + padding + minimapSize + gapAfterMap;
-            let currentY = cardY + padding + Math.max(0, (contentHeight - totalTextH) / 2);
+                const mediaY = currentY + mediaRowGap;
+                let mediaX = cardX + padding;
 
-            textLines.forEach(item => {
-                ctx.font = item.font;
-                ctx.textBaseline = 'top';
-
-                // Warna teks & bayangan
-                if (theme === 'light-card' && opacity > 0.45) {
-                    ctx.shadowColor = 'transparent';
-                    ctx.shadowBlur = 0;
-                    if (item.type === 'title') ctx.fillStyle = '#1d4ed8';
-                    else if (item.type === 'gmaps-link') ctx.fillStyle = '#047857';
-                    else if (item.type === 'sub' || item.type === 'mono-sub') ctx.fillStyle = '#334155';
-                    else ctx.fillStyle = '#0f172a';
-                } else {
-                    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-                    ctx.shadowBlur = Math.max(3, Math.round(baseFontSize * 0.25));
-                    ctx.shadowOffsetX = 0;
-                    ctx.shadowOffsetY = 1;
-                    if (item.type === 'title') ctx.fillStyle = '#60a5fa';
-                    else if (item.type === 'gmaps-link') ctx.fillStyle = '#34d399';
-                    else if (item.type === 'sub' || item.type === 'mono-sub') ctx.fillStyle = '#cbd5e1';
-                    else ctx.fillStyle = '#ffffff';
+                if (appState.stamp.showMinimap) {
+                    drawVectorMinimap(ctx, mediaX, mediaY, minimapSize, theme);
+                    mediaX += minimapSize + gapAfterMap;
+                }
+                if (appState.stamp.showQrCode) {
+                    const qrRadius = Math.round(qrSize * 0.1);
+                    ctx.save();
+                    drawRoundedRect(ctx, mediaX, mediaY, qrSize, qrSize, qrRadius);
+                    ctx.clip();
+                    SimpleQR.drawToCanvas(ctx, getGoogleMapsUrl(), mediaX, mediaY, qrSize);
+                    ctx.restore();
+                }
+            } else {
+                // Mode Standar / Landscape: Mini Peta di kiri, Teks di tengah, QR Code di kanan
+                if (appState.stamp.showMinimap) {
+                    const mapX = cardX + padding;
+                    const mapY = cardY + padding + Math.max(0, (contentHeight - minimapSize) / 2);
+                    drawVectorMinimap(ctx, mapX, mapY, minimapSize, theme);
                 }
 
-                ctx.fillText(item.text, textStartX, currentY);
-                currentY += item.lineHeight;
-            });
+                if (appState.stamp.showQrCode) {
+                    const qrX = cardX + cardWidth - padding - qrSize;
+                    const qrY = cardY + padding + Math.max(0, (contentHeight - qrSize) / 2);
+                    const qrRadius = Math.round(qrSize * 0.1);
+                    ctx.save();
+                    drawRoundedRect(ctx, qrX, qrY, qrSize, qrSize, qrRadius);
+                    ctx.clip();
+                    SimpleQR.drawToCanvas(ctx, getGoogleMapsUrl(), qrX, qrY, qrSize);
+                    ctx.restore();
+                }
+
+                const textStartX = cardX + padding + minimapSize + gapAfterMap;
+                let currentY = cardY + padding + Math.max(0, (contentHeight - totalTextH) / 2);
+
+                textLines.forEach(item => {
+                    ctx.font = item.font;
+                    ctx.textBaseline = 'top';
+                    applyStampTextStyle(ctx, theme, opacity, item.type, baseFontSize);
+                    ctx.fillText(item.text, textStartX, currentY);
+                    currentY += item.lineHeight;
+                });
+            }
 
             ctx.restore();
         }
 
-        // Helper menggambar persegi panjang bersudut melengkung (rounded rectangle) di Canvas
-        function drawRoundedRect(context, x, y, width, height, radius) {
-            context.beginPath();
-            context.moveTo(x + radius, y);
-            context.lineTo(x + width - radius, y);
-            context.quadraticCurveTo(x + width, y, x + width, y + radius);
-            context.lineTo(x + width, y + height - radius);
-            context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-            context.lineTo(x + radius, y + height);
-            context.quadraticCurveTo(x, y + height, x, y + height - radius);
-            context.lineTo(x, y + radius);
-            context.quadraticCurveTo(x, y, x + radius, y);
-            context.closePath();
-        }
-
-        // Gambar ilustrasi mini-peta bergaya Google Maps & pin merah klasik beresolusi vektor di Canvas
-        function drawVectorMinimap(context, x, y, size, theme) {
-            context.save();
-            const r = Math.round(size * 0.14);
-            drawRoundedRect(context, x, y, size, size, r);
-            context.clip();
-
-            // Latar daratan khas Google Maps
-            context.fillStyle = '#e5e3df';
-            context.fillRect(x, y, size, size);
-
-            const offsetSeed = Math.abs((appState.gps.lat * 1000) % 1);
-
-            // Area taman hijau (Google Maps Green)
-            context.fillStyle = '#c8e6c9';
-            context.beginPath();
-            context.moveTo(x, y);
-            context.lineTo(x + size * (0.42 + offsetSeed * 0.15), y);
-            context.lineTo(x + size * 0.28, y + size * 0.45);
-            context.lineTo(x, y + size * 0.35);
-            context.closePath();
-            context.fill();
-
-            // Area perairan biru (Google Maps Water)
-            context.fillStyle = '#aad3df';
-            context.beginPath();
-            context.moveTo(x + size, y + size * 0.55);
-            context.lineTo(x + size, y + size);
-            context.lineTo(x + size * 0.35, y + size);
-            context.lineTo(x + size * (0.6 + offsetSeed * 0.15), y + size * 0.72);
-            context.closePath();
-            context.fill();
-
-            // Jalan arteri sekunder putih
-            context.strokeStyle = '#ffffff';
-            context.lineWidth = Math.max(2, size * 0.06);
-            context.beginPath();
-            context.moveTo(x + size * 0.25, y);
-            context.lineTo(x + size * 0.75, y + size);
-            context.stroke();
-
-            // Jalan utama kuning-oranye khas Google Maps
-            context.strokeStyle = '#f29900';
-            context.lineWidth = Math.max(3, size * 0.09);
-            context.beginPath();
-            context.moveTo(x, y + size * (0.3 + offsetSeed * 0.4));
-            context.lineTo(x + size, y + size * (0.7 - offsetSeed * 0.4));
-            context.stroke();
-
-            context.strokeStyle = '#fbbc04';
-            context.lineWidth = Math.max(2, size * 0.06);
-            context.beginPath();
-            context.moveTo(x, y + size * (0.3 + offsetSeed * 0.4));
-            context.lineTo(x + size, y + size * (0.7 - offsetSeed * 0.4));
-            context.stroke();
-
-            // Lingkaran akurasi biru Google Maps di tengah
-            const cx = x + size / 2;
-            const cy = y + size / 2;
-            context.fillStyle = 'rgba(66, 133, 244, 0.22)';
-            context.beginPath();
-            context.arc(cx, cy, size * 0.24, 0, Math.PI * 2);
-            context.fill();
-
-            // Pin Lokasi Merah Klasik Google Maps (#EA4335)
-            const pinR = size * 0.12;
-            context.fillStyle = '#ea4335';
-            context.beginPath();
-            context.arc(cx, cy - pinR * 0.45, pinR, Math.PI * 0.85, Math.PI * 0.15, false);
-            context.lineTo(cx, cy + pinR * 1.35);
-            context.closePath();
-            context.fill();
-
-            // Titik merah gelap di dalam pin
-            context.fillStyle = '#811411';
-            context.beginPath();
-            context.arc(cx, cy - pinR * 0.45, pinR * 0.38, 0, Math.PI * 2);
-            context.fill();
-
-            // Badge label kecil "Google" di sudut kiri bawah mini-peta
-            const badgeH = Math.max(10, Math.round(size * 0.16));
-            const badgeW = Math.round(size * 0.44);
-            context.fillStyle = 'rgba(255, 255, 255, 0.88)';
-            context.fillRect(x + size * 0.05, y + size - badgeH - size * 0.05, badgeW, badgeH);
-            context.fillStyle = '#1f2937';
-            context.font = `bold ${Math.max(7, Math.round(badgeH * 0.68))}px Inter, sans-serif`;
-            context.textAlign = 'left';
-            context.textBaseline = 'middle';
-            context.fillText('Google', x + size * 0.08, y + size - badgeH / 2 - size * 0.05);
-
-            // Bingkai luar mini peta
-            drawRoundedRect(context, x, y, size, size, r);
-            context.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-            context.lineWidth = Math.max(1.5, size * 0.02);
-            context.stroke();
-
-            context.restore();
-        }
-
-        // ==========================================
-        // 7. UNDUH FOTO & GALERI SESI SEMENTARA
-        // ==========================================
-        function downloadPhoto() {
-            if (!appState.hasCapturedImage) return;
-
-            // Pastikan render terbaru sebelum download
-            renderWatermarkedCanvas();
-
-            const mimeType = document.getElementById('download-format').value;
-            const ext = mimeType === 'image/png' ? 'png' : 'jpg';
-            const quality = mimeType === 'image/jpeg' ? 0.95 : 1.0;
-
-            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-            const filename = `GeoTag_${timestamp}.${ext}`;
-
-            resultCanvas.toBlob((blob) => {
-                if (!blob) {
-                    showToast('Gagal memproses file unduhan.', 'error');
-                    return;
-                }
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.download = filename;
-                link.href = url;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-                showToast(`Mengunduh ${filename}`, 'success');
-            }, mimeType, quality);
-        }
-
-        function saveToSessionGallery() {
-            try {
-                // Buat thumbnail ringan untuk galeri sesi
-                const thumbCanvas = document.createElement('canvas');
-                const scale = Math.min(1, 600 / resultCanvas.width);
-                thumbCanvas.width = resultCanvas.width * scale;
-                thumbCanvas.height = resultCanvas.height * scale;
-                thumbCanvas.getContext('2d').drawImage(resultCanvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
-
-                const dataUrl = resultCanvas.toDataURL('image/jpeg', 0.9);
-                const thumbUrl = thumbCanvas.toDataURL('image/jpeg', 0.75);
-
-                appState.sessionPhotos.unshift({
-                    id: Date.now(),
-                    thumbUrl,
-                    fullUrl: dataUrl,
-                    time: getFormattedDateTime(),
-                    coords: `${appState.gps.lat.toFixed(5)}, ${appState.gps.lng.toFixed(5)}`,
-                    city: appState.address.city || 'Lokasi GPS'
-                });
-
-                // Batasi maksimal 15 foto di memori sesi agar tetap ringan
-                if (appState.sessionPhotos.length > 15) {
-                    appState.sessionPhotos.pop();
-                }
-
-                updateGalleryBadge();
-            } catch (e) {
-                console.warn('Gagal menyimpan ke galeri sesi:', e);
+        function applyStampTextStyle(context, theme, opacity, itemType, baseFontSize) {
+            if (theme === 'light-card' && opacity > 0.45) {
+                context.shadowColor = 'transparent';
+                context.shadowBlur = 0;
+                if (itemType === 'title') context.fillStyle = '#1d4ed8';
+                else if (itemType === 'gmaps-link') context.fillStyle = '#047857';
+                else if (itemType === 'sub' || itemType === 'mono-sub') context.fillStyle = '#334155';
+                else context.fillStyle = '#0f172a';
+            } else {
+                context.shadowColor = 'rgba(0, 0, 0, 0.9)';
+                context.shadowBlur = Math.max(3, Math.round(baseFontSize * 0.25));
+                context.shadowOffsetX = 0;
+                context.shadowOffsetY = 1;
+                if (itemType === 'title') context.fillStyle = '#60a5fa';
+                else if (itemType === 'gmaps-link') context.fillStyle = '#34d399';
+                else if (itemType === 'sub' || itemType === 'mono-sub') context.fillStyle = '#cbd5e1';
+                else context.fillStyle = '#ffffff';
             }
         }
 
@@ -2806,6 +2686,10 @@
             updateLiveOverlay();
             startCamera();
             refreshLocation(true);
+        });
+
+        window.addEventListener('resize', () => {
+            updateLiveOverlay();
         });
     </script>
 </body>
